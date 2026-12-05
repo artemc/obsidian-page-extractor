@@ -62,11 +62,16 @@ export class MenuHandler {
                 .onClick(() => this.extractPdfPage(pageData, 'current-note'));
         });
 
-        this.addRangeMenuItems(menu, pageData);
+        menu.addItem((item) => {
+            item
+                .setTitle('Extract page range...')
+                .setIcon('files')
+                .onClick(() => this.openPageRangeModal(pageData));
+        });
 
-        // Add selection extraction if there's selected text
         if (data.selection?.trim()) {
             const selection = data.selection;
+            menu.addSeparator();
             menu.addItem((item) => {
                 item
                     .setTitle('Extract selected text to new note')
@@ -81,11 +86,18 @@ export class MenuHandler {
                     .onClick(() => this.extractSelectedText(selection, pageData, 'current-note'));
             });
         }
+
+        this.addRangeMenuItems(menu, pageData);
     }
 
     private addRangeMenuItems(menu: Menu, info: PageInfo) {
         const page = info.pageNumber;
         const mark = this.rangeStart?.path === info.path ? this.rangeStart.page : null;
+        const range = mark !== null && mark !== page
+            ? { from: Math.min(mark, page), to: Math.max(mark, page) }
+            : null;
+
+        menu.addSeparator();
 
         if (mark === page) {
             menu.addItem((item) => {
@@ -103,9 +115,8 @@ export class MenuHandler {
             });
         }
 
-        if (mark !== null && mark !== page) {
-            const from = Math.min(mark, page);
-            const to = Math.max(mark, page);
+        if (range) {
+            const { from, to } = range;
             menu.addItem((item) => {
                 item
                     .setTitle(`Extract pages ${from}-${to} to new note`)
@@ -118,6 +129,12 @@ export class MenuHandler {
                     .setIcon('file-text')
                     .onClick(() => this.extractPdfPages(info, from, to, 'current-note'));
             });
+        }
+
+        menu.addSeparator();
+
+        if (range) {
+            const { from, to } = range;
             menu.addItem((item) => {
                 item
                     .setTitle(`Export pages ${from}-${to} as PDF`)
@@ -125,13 +142,6 @@ export class MenuHandler {
                     .onClick(() => this.exportPdfPages(info, rangePages(from, to)));
             });
         }
-
-        menu.addItem((item) => {
-            item
-                .setTitle('Extract page range...')
-                .setIcon('files')
-                .onClick(() => this.openPageRangeModal(info));
-        });
 
         menu.addItem((item) => {
             item
