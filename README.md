@@ -8,6 +8,7 @@ An Obsidian plugin to extract text and content from PDF files and process it wit
 
 - **Extract from Single Page**: Right-click on a page in a PDF view (works best with the [PDF++ plugin](https://github.com/Mob-sakai/obsidian-pdf-plus)) and extract its text content.
 - **Extract a Page Range**: Right-click a page and choose *Mark page N as range start*, then right-click another page and extract the pages between them to a new or the current note. *Extract page range...* opens a dialog where you type the first and last page. Each page gets its own `## Page N` heading.
+- **Export Pages as PDF**: Save chosen pages, unchanged, as a new PDF, named like `Book p1-3,7.pdf`. With a range start mark set, right-click another page and choose *Export pages X-Y as PDF*; or choose *Export pages as PDF...* (also the *Export PDF pages as new PDF* command) and type pages such as `1-3, 7`. The PDF is saved next to the source file, or into a folder chosen in the settings (*Exported PDF location*; an empty folder means the vault root). The bookmarks (outline) of the source are not copied, and encrypted PDFs are not supported.
 - **Extract Selected Text**: Extract only the text you've selected on a PDF page.
 - **Extract Full PDF**: Right-click a PDF file in the file explorer to extract the text from all its pages into a single note.
 - **Extract All Pages to Separate Notes**: Extract each page of a PDF into its own note.
@@ -91,6 +92,7 @@ Release: bump the version (`npm version <x.y.z>` updates `manifest.json` and `ve
 The plugin provides a comprehensive settings tab to configure:
 - Default extraction modes (new note vs. current note).
 - Note naming templates and save folders.
+- Where exported PDFs go: next to the source PDF or into a folder.
 - AI provider (Ollama, Gemini or a command-line agent over SSH), API keys, models, and prompts.
 - Frontmatter fields to write as wikilinks or as quoted strings.
 - And much more.

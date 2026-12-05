@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS: PageExtractorSettings = {
     includeSourcePdfName: true,
     openToTheRight: true,
     appendToRightmostNote: false,
+    exportLocation: 'source',
+    exportFolder: '',
     // AI Settings
     aiEnabled: false,
     aiProvider: 'ollama',

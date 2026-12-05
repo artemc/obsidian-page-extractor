@@ -4,13 +4,20 @@ import { TextExtractor } from './text-extractor';
 import { NoteCreator } from './note-creator';
 import { PageExtractorSettings } from './types';
 import { ExtractMode, PageRangeModal } from './page-range-modal';
+import { ExportPagesModal } from './export-pages-modal';
+import { PdfExporter, formatPageList } from './pdf-exporter';
 
 type PageInfo = { file: TFile; pageNumber: number; path: string };
+
+function rangePages(from: number, to: number): number[] {
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
 
 export class MenuHandler {
     private pdfDetector: PdfDetector;
     private textExtractor: TextExtractor;
     private noteCreator: NoteCreator;
+    private pdfExporter: PdfExporter;
     // Start of a page range, set from the page context menu
     private rangeStart: { path: string; page: number } | null = null;
 
@@ -18,6 +25,7 @@ export class MenuHandler {
         this.pdfDetector = new PdfDetector(app);
         this.textExtractor = new TextExtractor(app);
         this.noteCreator = new NoteCreator(app, settings);
+        this.pdfExporter = new PdfExporter(app, () => this.settings);
     }
 
     updateSettings(settings: PageExtractorSettings) {
@@ -110,6 +118,12 @@ export class MenuHandler {
                     .setIcon('file-text')
                     .onClick(() => this.extractPdfPages(info, from, to, 'current-note'));
             });
+            menu.addItem((item) => {
+                item
+                    .setTitle(`Export pages ${from}-${to} as PDF`)
+                    .setIcon('file-output')
+                    .onClick(() => this.exportPdfPages(info, rangePages(from, to)));
+            });
         }
 
         menu.addItem((item) => {
@@ -118,6 +132,39 @@ export class MenuHandler {
                 .setIcon('files')
                 .onClick(() => this.openPageRangeModal(info));
         });
+
+        menu.addItem((item) => {
+            item
+                .setTitle('Export pages as PDF...')
+                .setIcon('file-output')
+                .onClick(() => this.openExportPagesModal(info));
+        });
+    }
+
+    async openExportPagesModal(info: PageInfo) {
+        const mark = this.rangeStart?.path === info.path ? this.rangeStart.page : info.pageNumber;
+        const from = Math.min(mark, info.pageNumber);
+        const to = Math.max(mark, info.pageNumber);
+        const pageCount = await this.textExtractor.getPdfPageCount(info.path);
+        new ExportPagesModal(
+            this.app,
+            from === to ? String(from) : `${from}-${to}`,
+            pageCount,
+            (pages) => void this.exportPdfPages(info, pages)
+        ).open();
+    }
+
+    async exportPdfPages(info: PageInfo, pages: number[]) {
+        try {
+            new Notice(`Exporting pages ${formatPageList(pages)}...`);
+            const file = await this.pdfExporter.exportPages(info.path, pages);
+            new Notice(`Created PDF: ${file.path}`);
+            this.rangeStart = null;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error('Error exporting PDF pages:', error);
+            new Notice(`Error: ${message}`);
+        }
     }
 
     markRangeStart(info: PageInfo) {

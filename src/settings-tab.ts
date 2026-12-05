@@ -17,7 +17,7 @@ export class PageExtractorSettingTab extends PluginSettingTab {
     async setControlValue(key: string, value: unknown): Promise<void> {
         (this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
         await this.plugin.saveSettings();
-        if (key === 'aiEnabled' || key === 'aiProvider' || key === 'agentName') {
+        if (key === 'exportLocation' || key === 'aiEnabled' || key === 'aiProvider' || key === 'agentName') {
             this.update();
         }
     }
@@ -54,6 +54,24 @@ export class PageExtractorSettingTab extends PluginSettingTab {
                         name: 'Note folder',
                         desc: 'Folder to save extracted notes (leave empty for vault root)',
                         control: { type: 'folder', key: 'noteFolder', placeholder: 'Extracted Notes' },
+                    },
+                    {
+                        name: 'Exported PDF location',
+                        desc: 'Where to save PDFs made by exporting pages',
+                        control: {
+                            type: 'dropdown',
+                            key: 'exportLocation',
+                            options: {
+                                'source': 'Next to the source PDF',
+                                'folder': 'In a folder',
+                            },
+                        },
+                    },
+                    {
+                        name: 'Exported PDF folder',
+                        desc: 'Folder for exported PDFs (leave empty for vault root)',
+                        visible: () => settings.exportLocation === 'folder',
+                        control: { type: 'folder', key: 'exportFolder', placeholder: 'Exported PDFs' },
                     },
                     {
                         name: 'Include page number',

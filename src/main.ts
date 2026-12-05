@@ -82,6 +82,19 @@ export default class PageExtractorPlugin extends Plugin {
         });
 
         this.addCommand({
+            id: 'export-pdf-pages',
+            name: 'Export PDF pages as new PDF',
+            checkCallback: (checking: boolean) => {
+                const pageInfo = this.menuHandler.getCurrentPdfPageInfo();
+                if (pageInfo) {
+                    if (!checking) void this.menuHandler.openExportPagesModal(pageInfo);
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        this.addCommand({
             id: 'extract-pdf-page-to-current-note',
             name: 'Extract current PDF page to current note',
             checkCallback: (checking: boolean) => {

@@ -11,6 +11,9 @@ export interface PageExtractorSettings {
     includeSourcePdfName: boolean;
     openToTheRight: boolean;
     appendToRightmostNote: boolean;
+    // Where exported PDFs go: next to the source PDF, or into exportFolder (empty = vault root)
+    exportLocation: 'source' | 'folder';
+    exportFolder: string;
     // AI Settings
     aiEnabled: boolean;
     aiProvider: AIProvider;
