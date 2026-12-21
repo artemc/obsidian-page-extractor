@@ -29,4 +29,14 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		files: ['src/**/*.ts'],
+		rules: {
+			// This list replaces the plugin defaults, which do not include OCR
+			'obsidianmd/ui/sentence-case': ['warn', {
+				acronyms: ['AI', 'API', 'ID', 'JSON', 'OCR', 'PDF', 'SSH', 'URL'],
+				enforceCamelCaseLower: true,
+			}],
+		},
+	},
 );

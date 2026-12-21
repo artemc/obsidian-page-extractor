@@ -97,6 +97,17 @@ export class PageExtractorSettingTab extends PluginSettingTab {
             },
             {
                 type: 'group',
+                heading: 'OCR',
+                items: [
+                    {
+                        name: 'OCR program',
+                        desc: 'Full path to a command-line OCR program such as macocrpdf. It is run with two arguments, the source PDF and the new PDF ("<name>_ocr.pdf" next to the source). When set, PDF context menus get a "Run OCR" item.',
+                        control: { type: 'text', key: 'ocrProgramPath', placeholder: '~/bin/macocrpdf' },
+                    },
+                ],
+            },
+            {
+                type: 'group',
                 heading: 'AI analysis',
                 items: [
                     {

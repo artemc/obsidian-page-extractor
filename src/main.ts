@@ -120,6 +120,19 @@ export default class PageExtractorPlugin extends Plugin {
             }
         });
 
+        this.addCommand({
+            id: 'run-pdf-ocr',
+            name: 'Run OCR on current PDF',
+            checkCallback: (checking: boolean) => {
+                const activeFile = this.app.workspace.getActiveFile();
+                if (this.menuHandler.isOcrConfigured() && activeFile?.extension.toLowerCase() === 'pdf') {
+                    if (!checking) void this.menuHandler.runOcr(activeFile);
+                    return true;
+                }
+                return false;
+            }
+        });
+
         // Add AI analyze command
         this.addCommand({
             id: 'ai-analyze-note',

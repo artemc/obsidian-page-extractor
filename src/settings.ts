@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: PageExtractorSettings = {
     appendToRightmostNote: false,
     exportLocation: 'source',
     exportFolder: '',
+    ocrProgramPath: '',
     // AI Settings
     aiEnabled: false,
     aiProvider: 'ollama',

@@ -13,6 +13,12 @@ An Obsidian plugin to extract text and content from PDF files and process it wit
 - **Extract Full PDF**: Right-click a PDF file in the file explorer to extract the text from all its pages into a single note.
 - **Extract All Pages to Separate Notes**: Extract each page of a PDF into its own note.
 
+### OCR for Scanned PDFs
+
+- **Run OCR**: Right-click a PDF (in the file explorer or on a page in PDF++) and choose *Run OCR*, or use the *Run OCR on current PDF* command. The plugin starts the OCR program set in the settings and saves a searchable copy as `<name>_ocr.pdf` next to the source. The source is not changed and an existing copy is not overwritten.
+- **Setup**: Set *OCR program* to the full path of a command-line program that accepts `<program> <input.pdf> <output.pdf>`, for example [macocrpdf](https://github.com/artemc/macOCRmyPDF) on macOS. `~/` is supported; command-line options are not. The menu item appears once the path is set.
+- PDFs that already have a text layer are skipped by macocrpdf; the plugin shows its message.
+
 ### Note Creation & Management
 
 - **Create or Append**: Create a new note with the extracted text or append it to your currently active note.
@@ -62,6 +68,8 @@ The plugin works offline, except for the optional AI analysis, which is off by d
 
 Nothing is sent until you enable AI analysis and run it on a note.
 
+**OCR** runs the program you set in the settings on this computer, with your user rights, only when you choose *Run OCR*. The plugin itself sends nothing.
+
 ### Command-line agent setup
 
 - The host must accept key-based SSH login without a prompt (`ssh <host> true` works in a terminal). Password prompts are disabled.
@@ -93,6 +101,7 @@ The plugin provides a comprehensive settings tab to configure:
 - Default extraction modes (new note vs. current note).
 - Note naming templates and save folders.
 - Where exported PDFs go: next to the source PDF or into a folder.
+- Path to the OCR program.
 - AI provider (Ollama, Gemini or a command-line agent over SSH), API keys, models, and prompts.
 - Frontmatter fields to write as wikilinks or as quoted strings.
 - And much more.

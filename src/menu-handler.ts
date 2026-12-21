@@ -1,4 +1,4 @@
-import { App, Menu, TFile, Notice } from 'obsidian';
+import { App, FileSystemAdapter, Menu, TFile, Notice } from 'obsidian';
 import { PdfDetector } from './pdf-detector';
 import { TextExtractor } from './text-extractor';
 import { NoteCreator } from './note-creator';
@@ -6,6 +6,7 @@ import { PageExtractorSettings } from './types';
 import { ExtractMode, PageRangeModal } from './page-range-modal';
 import { ExportPagesModal } from './export-pages-modal';
 import { PdfExporter, formatPageList } from './pdf-exporter';
+import { runOcr } from './ocr-runner';
 
 type PageInfo = { file: TFile; pageNumber: number; path: string };
 
@@ -20,6 +21,8 @@ export class MenuHandler {
     private pdfExporter: PdfExporter;
     // Start of a page range, set from the page context menu
     private rangeStart: { path: string; page: number } | null = null;
+    // Paths of PDFs being recognized now
+    private ocrRunning = new Set<string>();
 
     constructor(private app: App, private settings: PageExtractorSettings) {
         this.pdfDetector = new PdfDetector(app);
@@ -88,6 +91,55 @@ export class MenuHandler {
         }
 
         this.addRangeMenuItems(menu, pageData);
+        this.addOcrMenuItem(menu, pdfInfo.file);
+    }
+
+    isOcrConfigured(): boolean {
+        return this.settings.ocrProgramPath.trim() !== '';
+    }
+
+    private addOcrMenuItem(menu: Menu, file: TFile) {
+        if (!this.isOcrConfigured()) return;
+        menu.addSeparator();
+        menu.addItem((item) => {
+            item
+                .setTitle('Run OCR')
+                .setIcon('scan-text')
+                .setDisabled(this.ocrRunning.has(file.path))
+                .onClick(() => this.runOcr(file));
+        });
+    }
+
+    async runOcr(file: TFile) {
+        const sourcePath = file.path;
+        if (this.ocrRunning.has(sourcePath)) {
+            new Notice(`OCR is already running: ${file.name}`);
+            return;
+        }
+        const adapter = this.app.vault.adapter;
+        if (!(adapter instanceof FileSystemAdapter)) {
+            new Notice('OCR needs a vault stored on this computer');
+            return;
+        }
+
+        this.ocrRunning.add(sourcePath);
+        // Stays on screen until the program finishes: a long scan takes minutes
+        const progress = new Notice(`Running OCR: ${file.name}...`, 0);
+        try {
+            const { outputPath, message } = await runOcr(this.settings.ocrProgramPath, adapter.getFullPath(sourcePath));
+            if (outputPath) {
+                new Notice(`OCR finished: ${outputPath.split(/[\\/]/).pop() ?? outputPath}`);
+            } else {
+                new Notice(`OCR created no new PDF${message ? `: ${message}` : ''}`);
+            }
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error('Error running OCR:', error);
+            new Notice(`OCR failed: ${message}`);
+        } finally {
+            progress.hide();
+            this.ocrRunning.delete(sourcePath);
+        }
     }
 
     private addRangeMenuItems(menu: Menu, info: PageInfo) {
@@ -237,6 +289,8 @@ export class MenuHandler {
                 .setIcon('files')
                 .onClick(() => this.extractAllPdfPages(file));
         });
+
+        this.addOcrMenuItem(menu, file);
     }
 
     async extractPdfPage(info: { file: TFile; pageNumber: number; path: string }, mode: 'new-note' | 'current-note') {
