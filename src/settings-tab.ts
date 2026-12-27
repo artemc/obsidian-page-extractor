@@ -101,8 +101,20 @@ export class PageExtractorSettingTab extends PluginSettingTab {
                 items: [
                     {
                         name: 'OCR program',
-                        desc: 'Full path to a command-line OCR program such as macocrpdf. It is run with two arguments, the source PDF and the new PDF ("<name>_ocr.pdf" next to the source). When set, PDF context menus get a "Run OCR" item.',
-                        control: { type: 'text', key: 'ocrProgramPath', placeholder: '~/bin/macocrpdf' },
+                        desc: 'Name or full path of a command-line OCR program such as macocrpdf. When set, PDF context menus get a "Run OCR" item.',
+                        control: { type: 'text', key: 'ocrProgramPath', placeholder: 'macocrpdf' },
+                    },
+                    {
+                        name: 'OCR result',
+                        desc: 'A new file is saved as "<name>_ocr.pdf" next to the source. Replacing keeps the original as "<name>.pdf.bak" and needs macocrpdf 1.0.0 or later.',
+                        control: {
+                            type: 'dropdown',
+                            key: 'ocrResultMode',
+                            options: {
+                                'new-file': 'New file',
+                                'replace': 'Replace the source',
+                            },
+                        },
                     },
                 ],
             },

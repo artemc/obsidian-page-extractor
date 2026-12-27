@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: PageExtractorSettings = {
     exportLocation: 'source',
     exportFolder: '',
     ocrProgramPath: '',
+    ocrResultMode: 'new-file',
     // AI Settings
     aiEnabled: false,
     aiProvider: 'ollama',

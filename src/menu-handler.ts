@@ -1,3 +1,4 @@
+import { existsSync } from 'fs';
 import { App, FileSystemAdapter, Menu, TFile, Notice } from 'obsidian';
 import { PdfDetector } from './pdf-detector';
 import { TextExtractor } from './text-extractor';
@@ -6,7 +7,9 @@ import { PageExtractorSettings } from './types';
 import { ExtractMode, PageRangeModal } from './page-range-modal';
 import { ExportPagesModal } from './export-pages-modal';
 import { PdfExporter, formatPageList } from './pdf-exporter';
-import { runOcr } from './ocr-runner';
+import { replaceBackupPath, runOcr } from './ocr-runner';
+import { findPdfLosses } from './pdf-losses';
+import { ReplacePdfModal } from './replace-pdf-modal';
 
 type PageInfo = { file: TFile; pageNumber: number; path: string };
 
@@ -103,10 +106,26 @@ export class MenuHandler {
         menu.addSeparator();
         menu.addItem((item) => {
             item
-                .setTitle('Run OCR')
+                .setTitle(this.settings.ocrResultMode === 'replace' ? 'Run OCR and replace PDF' : 'Run OCR')
                 .setIcon('scan-text')
                 .setDisabled(this.ocrRunning.has(file.path))
                 .onClick(() => this.runOcr(file));
+        });
+    }
+
+    /** Asks only when the PDF has something to lose, or when that could not be checked. */
+    private async confirmReplace(file: TFile, backupName: string): Promise<boolean> {
+        let lossText: string;
+        try {
+            const losses = await findPdfLosses(await this.app.vault.readBinary(file));
+            if (losses.length === 0) return true;
+            lossText = `Will be lost: ${losses.join(', ')}`;
+        } catch (error) {
+            console.error('Error checking the PDF before OCR:', error);
+            lossText = 'Could not check the PDF. Annotations, links, form fields and bookmarks, if any, will be lost';
+        }
+        return new Promise(resolve => {
+            new ReplacePdfModal(this.app, file.name, lossText, backupName, resolve).open();
         });
     }
 
@@ -122,22 +141,39 @@ export class MenuHandler {
             return;
         }
 
+        const mode = this.settings.ocrResultMode;
+        const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+        let progress: Notice | null = null;
         this.ocrRunning.add(sourcePath);
-        // Stays on screen until the program finishes: a long scan takes minutes
-        const progress = new Notice(`Running OCR: ${file.name}...`, 0);
         try {
-            const { outputPath, message } = await runOcr(this.settings.ocrProgramPath, adapter.getFullPath(sourcePath));
+            const fullPath = adapter.getFullPath(sourcePath);
+            if (mode === 'replace') {
+                const backup = replaceBackupPath(fullPath);
+                if (existsSync(backup)) {
+                    new Notice(`OCR did not change ${file.name}: ${baseName(backup)} already exists`);
+                    return;
+                }
+                if (!(await this.confirmReplace(file, baseName(backup)))) return;
+            }
+
+            // Stays on screen until the program finishes: a long scan takes minutes
+            progress = new Notice(`Running OCR: ${file.name}...`, 0);
+            const { outputPath, backupPath, editedDuringRun, message, warnings } =
+                await runOcr(this.settings.ocrProgramPath, fullPath, mode);
             if (outputPath) {
-                new Notice(`OCR finished: ${outputPath.split(/[\\/]/).pop() ?? outputPath}`);
+                if (editedDuringRun) warnings.push('Warning: the PDF was edited during OCR, those edits are only in the original');
+                const original = backupPath ? `. Original: ${baseName(backupPath)}` : '';
+                new Notice([`OCR finished: ${baseName(outputPath)}${original}`, ...warnings].join('\n'), warnings.length > 0 ? 0 : undefined);
             } else {
-                new Notice(`OCR created no new PDF${message ? `: ${message}` : ''}`);
+                const outcome = mode === 'replace' ? `OCR did not change ${file.name}` : 'OCR created no new PDF';
+                new Notice(`${outcome}${message ? `: ${message}` : ''}`);
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             console.error('Error running OCR:', error);
             new Notice(`OCR failed: ${message}`);
         } finally {
-            progress.hide();
+            progress?.hide();
             this.ocrRunning.delete(sourcePath);
         }
     }

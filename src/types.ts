@@ -14,8 +14,10 @@ export interface PageExtractorSettings {
     // Where exported PDFs go: next to the source PDF, or into exportFolder (empty = vault root)
     exportLocation: 'source' | 'folder';
     exportFolder: string;
-    // External OCR program, run as `<program> <input.pdf> <output.pdf>`; empty = OCR is off
+    // External OCR program, a name or a full path; empty = OCR is off
     ocrProgramPath: string;
+    // Save the recognized PDF as a new file, or put it in place of the source
+    ocrResultMode: 'new-file' | 'replace';
     // AI Settings
     aiEnabled: boolean;
     aiProvider: AIProvider;
