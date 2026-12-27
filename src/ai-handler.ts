@@ -1,7 +1,8 @@
 // ai-handler.ts
-import { App, MarkdownView, Notice, TFile } from 'obsidian';
+import { App, MarkdownView, Notice, parseYaml, TFile } from 'obsidian';
 import { AIService } from './ai-service';
 import { PageExtractorSettings, AIResponse } from './types';
+import { splitFrontmatter, updateNote, yamlString } from './frontmatter';
 
 export class AIHandler {
     private aiService: AIService;
@@ -36,7 +37,7 @@ export class AIHandler {
             const noteContent = await this.app.vault.read(file);
             
             // Remove existing frontmatter for analysis
-            const contentWithoutFrontmatter = this.removeFrontmatter(noteContent);
+            const contentWithoutFrontmatter = splitFrontmatter(noteContent).body.trim();
             
             if (!contentWithoutFrontmatter.trim()) {
                 new Notice('No content to analyze');
@@ -58,7 +59,7 @@ export class AIHandler {
 
             // Apply the AI response to the note
             // This might rename the file, so we get the new file reference
-            const newFile = await this.applyAIResponse(file, aiResponse, noteContent);
+            const newFile = await this.applyAIResponse(file, aiResponse);
             file = newFile;
 
             // If debug mode is on, append the debug info
@@ -100,129 +101,35 @@ export class AIHandler {
         await this.app.vault.modify(file, currentContent + '\n' + debugContent);
     }
 
-    private removeFrontmatter(content: string): string {
-        const frontmatterRegex = /^---\s*\n([\s\S]*?)\n---\s*\n/;
-        return content.replace(frontmatterRegex, '').trim();
-    }
-
-    private parseFrontmatter(frontmatterText: string): Record<string, unknown> {
-        const frontmatter: Record<string, unknown> = {};
-        if (!frontmatterText.trim()) {
-            return frontmatter;
-        }
-
-        const lines = frontmatterText.split('\n');
-        for (const line of lines) {
-            const trimmedLine = line.trim();
-            if (trimmedLine && trimmedLine.includes(':')) {
-                const colonIndex = trimmedLine.indexOf(':');
-                const key = trimmedLine.substring(0, colonIndex).trim();
-                const value = trimmedLine.substring(colonIndex + 1).trim();
-                
-                if (key) {
-                    // Try to parse the value (remove quotes if present)
-                    let parsedValue: unknown = value;
-                    if ((value.startsWith('"') && value.endsWith('"')) || 
-                        (value.startsWith("'") && value.endsWith("'"))) {
-                        parsedValue = value.slice(1, -1);
-                    }
-                    
-                    // Handle arrays (basic parsing for tags)
-                    if (value.startsWith('[') && value.endsWith(']')) {
-                        try {
-                            parsedValue = JSON.parse(value);
-                        } catch {
-                            parsedValue = value;
-                        }
-                    }
-                    
-                    frontmatter[key] = parsedValue;
-                }
-            }
-        }
-        
-        return frontmatter;
-    }
-
     private parseFieldList(list: string): string[] {
         return list.split(',').map(field => field.trim()).filter(Boolean);
     }
 
     private formatFrontmatterValue(value: unknown, key: string): string {
         if (this.parseFieldList(this.settings.aiLinkFields).includes(key) && value) {
-            if (Array.isArray(value)) {
-                const a = value.map(item => `"[[${toYamlText(item)}]]"`);
-                return `[${a.join(', ')}]`;
-            }
-            return `"[[${toYamlText(value)}]]"`;
+            const toLink = (item: unknown) => {
+                const text = toText(item);
+                return JSON.stringify(/^\[\[.*\]\]$/.test(text) ? text : `[[${text}]]`);
+            };
+            return Array.isArray(value) ? `[${value.map(toLink).join(', ')}]` : toLink(value);
         }
 
         if (this.parseFieldList(this.settings.aiQuotedFields).includes(key)) {
-            return `"${toYamlText(value)}"`;
+            return JSON.stringify(toText(value));
         }
 
-        if (Array.isArray(value)) {
-            return JSON.stringify(value);
-        }
-        if (typeof value === 'string' && (value.includes(':') || value.includes(',') || value.includes('#'))) {
-            return `"${value}"`;
-        }
-        return toYamlText(value);
+        return typeof value === 'string' ? yamlString(value) : toText(value);
     }
 
-    private async applyAIResponse(file: TFile, aiResponse: AIResponse, originalContent: string): Promise<TFile> {
+    private async applyAIResponse(file: TFile, aiResponse: AIResponse): Promise<TFile> {
         try {
-            // Extract original frontmatter
-            const frontmatterMatch = originalContent.match(/^---\s*\n([\s\S]*?)\n---\s*\n/);
-            let existingFrontmatterObj: Record<string, unknown> = {};
-            
-            if (frontmatterMatch && frontmatterMatch[1]) {
-                existingFrontmatterObj = this.parseFrontmatter(frontmatterMatch[1]);
-            }
-            
-            // Get content without frontmatter
-            const contentWithoutFrontmatter = this.removeFrontmatter(originalContent);
-            
-            // Merge frontmatter with AI frontmatter taking precedence
-            let mergedFrontmatter: Record<string, unknown> = { ...existingFrontmatterObj };
-            
-            if (aiResponse.frontmatter) {
-                // AI frontmatter overrides existing frontmatter (removes duplicates)
-                mergedFrontmatter = { ...existingFrontmatterObj, ...aiResponse.frontmatter };
-            }
-            
-            // Format frontmatter for output
-            let newFrontmatterContent = '';
-            if (Object.keys(mergedFrontmatter).length > 0) {
-                const frontmatterEntries = Object.entries(mergedFrontmatter)
-                    .map(([key, value]) => `${key}: ${this.formatFrontmatterValue(value, key)}`)
-                    .join('\n');
-                newFrontmatterContent = frontmatterEntries;
-            }
-            
-            // Prepare new content (prepend mode - AI content before existing content)
-            let newBodyContent = contentWithoutFrontmatter;
-            if (aiResponse.note_text) {
-                const aiText = aiResponse.note_text.trim();
-                if (aiText) {
-                    if (contentWithoutFrontmatter.trim()) {
-                        newBodyContent = `${aiText}\n\n${contentWithoutFrontmatter}`;
-                    } else {
-                        newBodyContent = aiText;
-                    }
-                }
-            }
-            
-            // Combine frontmatter and content
-            let finalContent = '';
-            if (newFrontmatterContent.trim()) {
-                finalContent = `---\n${newFrontmatterContent}\n---\n\n${newBodyContent}`;
-            } else {
-                finalContent = newBodyContent;
-            }
-            
-            // Update the file content
-            await this.app.vault.modify(file, finalContent);
+            // Works on the text as it is now: the note may have been edited while the AI was answering
+            await this.app.vault.process(file, content => updateNote(
+                content,
+                aiResponse.frontmatter ?? {},
+                aiResponse.note_text ?? '',
+                { parseYaml, formatValue: (value, key) => this.formatFrontmatterValue(value, key) }
+            ));
             
             // Rename the file if needed
             if (aiResponse.note_name && aiResponse.note_name !== file.basename) {
@@ -261,6 +168,6 @@ export class AIHandler {
     }
 }
 
-function toYamlText(value: unknown): string {
+function toText(value: unknown): string {
     return typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
 }
